@@ -7,7 +7,7 @@ Comment endpoint for [Indiekit](https://getindiekit.com/). Allows visitors to au
 - **IndieAuth authentication** — visitors sign in with their personal URL via IndieAuth/PKCE
 - **Comment submission** — authenticated visitors can post comments on any page
 - **Owner replies** — site owner can reply to native comments from the admin session
-- **Rate limiting** — per-user rate limits (configurable per hour/per day)
+- **Rate limiting** — per-commenter limits (configurable per hour/per day), counted across the profile URL, its host and the client IP
 - **Content sanitization** — HTML sanitization with configurable max length
 - **Admin moderation** — hide (soft delete), restore, and purge comments
 - **JF2 API** — comments served in JF2 feed format for frontend consumption

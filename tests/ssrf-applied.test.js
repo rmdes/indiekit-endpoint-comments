@@ -1,5 +1,6 @@
-import { test } from "node:test";
+import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import dns from "node:dns";
 import http from "node:http";
 import { discoverEndpoints, fetchProfile, exchangeCode, safeFetch } from "../lib/auth/indieauth.js";
 
@@ -7,6 +8,15 @@ import { discoverEndpoints, fetchProfile, exchangeCode, safeFetch } from "../lib
 // loopback that would answer if reached, so each test distinguishes "refused
 // to fetch" from "fetched and failed" — 127.0.0.1 with nothing listening
 // cannot tell those apart.
+
+afterEach(() => mock.restoreAll());
+
+// safeFetch resolves names before fetching; the hop tests below use invented
+// names, so give them a public address
+const publicDns = () =>
+  mock.method(dns.promises, "lookup", async () => [
+    { address: "93.184.215.14", family: 4 },
+  ]);
 
 const withServer = async (handler, run) => {
   const server = http.createServer(handler);
@@ -87,6 +97,7 @@ test("exchangeCode refuses to post the authorization code to a blocked host", as
 });
 
 test("the guard runs on every redirect hop, not only the first URL", async () => {
+  publicDns();
   // The bypass this closes: a permitted domain answers 302 to loopback.
   // Injected fetch, so this proves the hop logic rather than DNS behaviour.
   const seen = [];
@@ -109,6 +120,7 @@ test("the guard runs on every redirect hop, not only the first URL", async () =>
 });
 
 test("safeFetch does not follow redirects for non-GET requests", async () => {
+  publicDns();
   // Replaying a POST body to a Location target would hand the authorization
   // code to whoever set the header.
   const seen = [];
@@ -126,6 +138,7 @@ test("safeFetch does not follow redirects for non-GET requests", async () => {
 });
 
 test("safeFetch gives up rather than following a redirect loop", async () => {
+  publicDns();
   let calls = 0;
   const fakeFetch = async () => {
     calls++;
