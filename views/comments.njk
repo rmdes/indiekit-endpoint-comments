@@ -106,12 +106,10 @@
               </form>
               {% endif %}
 
-              <form method="post" action="{{ baseUrl }}/purge" x-data="{ confirm: false }">
+              <form method="post" action="{{ baseUrl }}/purge" data-confirm="{{ __("comments.dashboard.purgeConfirm") }}">
                 <input type="hidden" name="id" value="{{ comment._id }}">
-                <button type="button"
-                        x-on:click="confirm ? $el.closest('form').submit() : confirm = true"
-                        x-text="confirm ? '{{ __("comments.dashboard.purgeConfirm") if __ else "Are you sure?" }}' : '{{ __("comments.dashboard.purge") if __ else "Purge" }}'"
-                        class="button button--warning button--small">
+                <button type="submit" class="button button--warning button--small">
+                  {{ __("comments.dashboard.purge") }}
                 </button>
               </form>
             </div>
@@ -136,8 +134,8 @@
     } if page < totalPages,
     results: {
       from: ((page - 1) * 20) + 1,
-      to: page * 20 if page < totalPages else totalComments,
-      count: totalComments
+      to: page * 20 if page < totalPages else filteredTotal,
+      count: filteredTotal
     }
   }) }}
   {% endif %}
@@ -147,5 +145,5 @@
   {% endif %}
 </div>
 
-<script>document.addEventListener("error",function(e){var t=e.target;if(t.tagName==="IMG"&&t.closest("[data-avatar-fallback]"))t.remove()},true)</script>
+<script>document.addEventListener("submit",function(e){var q=e.target.dataset.confirm;if(q&&!confirm(q))e.preventDefault()});document.addEventListener("error",function(e){var t=e.target;if(t.tagName==="IMG"&&t.closest("[data-avatar-fallback]"))t.remove()},true)</script>
 {% endblock %}

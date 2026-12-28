@@ -1,10 +1,8 @@
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 
 import { commentsController } from "./lib/controllers/comments.js";
-import { createIndexes } from "./lib/storage/comment-items.js";
 import { COMMENTS_BLOCKS } from "./lib/blocks.js";
 
 const defaults = {
@@ -14,8 +12,9 @@ const defaults = {
     perDay: 20,
   },
   maxLength: 2000,
-  relMeAuthFallback: true,
 };
+
+const assetsDirectory = path.join(import.meta.dirname, "assets");
 
 const router = express.Router();
 
@@ -28,7 +27,7 @@ export default class CommentsEndpoint {
   }
 
   get localesDirectory() {
-    return path.join(path.dirname(fileURLToPath(import.meta.url)), "locales");
+    return path.join(import.meta.dirname, "locales");
   }
 
   get navigationItems() {
@@ -52,30 +51,29 @@ export default class CommentsEndpoint {
 
   get routesPublic() {
     const publicRouter = express.Router();
+    const { requireJson } = commentsController;
     publicRouter.use(cookieParser());
+    publicRouter.get("/comments.js", (request, response) =>
+      response.sendFile("comments.js", { root: assetsDirectory, maxAge: "1h" }),
+    );
     publicRouter.get("/api/comments", commentsController.apiComments);
     publicRouter.get("/api/session", commentsController.session);
     publicRouter.get("/api/is-owner", commentsController.isOwner);
-    publicRouter.post("/api/submit", commentsController.submit);
-    publicRouter.post("/api/reply", commentsController.submitReply);
-    publicRouter.post("/api/auth", commentsController.startAuth);
+    publicRouter.post("/api/submit", requireJson, commentsController.submit);
+    publicRouter.post("/api/reply", requireJson, commentsController.submitReply);
+    publicRouter.post("/api/auth", requireJson, commentsController.startAuth);
+    publicRouter.post("/api/sign-out", requireJson, commentsController.signOut);
     publicRouter.get("/auth/callback", commentsController.authCallback);
     return publicRouter;
   }
 
   init(Indiekit) {
-    Indiekit.addCollection("comments");
+    Indiekit.addCollection("comments", [{ key: { target: 1 } }]);
     Indiekit.addCollection("comment_sessions");
     Indiekit.addEndpoint(this);
 
     if (!Indiekit.config.application.comments) {
       Indiekit.config.application.comments = this.options;
-    }
-
-    if (Indiekit.database) {
-      createIndexes(Indiekit).catch((error) => {
-        console.warn("[Comments] Index creation failed:", error.message);
-      });
     }
   }
 }
