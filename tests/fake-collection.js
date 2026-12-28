@@ -1,5 +1,5 @@
 // In-memory stand-in for the few MongoDB collection methods the controller and
-// storage use. Supports equality on dotted paths, $ne, $gte and $or — enough to
+// storage use. Supports equality on dotted paths, comparisons, $exists and $or — enough to
 // run the real queries, and a query using anything else fails loudly.
 
 const get = (doc, path) => path.split(".").reduce((value, key) => value?.[key], doc);
@@ -12,6 +12,9 @@ function matches(doc, filter) {
       return Object.entries(condition).every(([op, operand]) => {
         if (op === "$ne") return value !== operand;
         if (op === "$gte") return value >= operand;
+        if (op === "$gt") return value > operand;
+        if (op === "$lte") return value <= operand;
+        if (op === "$exists") return (value !== undefined) === operand;
         throw new Error(`fake collection: unsupported operator ${op}`);
       });
     }
@@ -42,6 +45,10 @@ export function fakeCollection(docs = []) {
       const doc = docs.find((d) => matches(d, filter)) || null;
       if (doc) Object.assign(doc, update.$set);
       return doc;
+    },
+    async deleteMany(filter) {
+      const kept = docs.filter((doc) => !matches(doc, filter));
+      docs.splice(0, docs.length, ...kept);
     },
     async deleteOne(filter) {
       const index = docs.findIndex((doc) => matches(doc, filter));

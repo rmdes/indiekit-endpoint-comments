@@ -1,147 +1,103 @@
 # @rmdes/indiekit-endpoint-comments
 
-Comment endpoint for [Indiekit](https://getindiekit.com/). Allows visitors to authenticate via IndieAuth and post comments on blog posts. Site owners can reply to comments from the admin session.
+Comments for [Indiekit](https://getindiekit.com). Visitors sign in with their own website, using [IndieAuth](https://indieauth.net), and comment on your posts. You can reply to comments, and hide or delete them.
 
-## Features
-
-- **IndieAuth authentication** — visitors sign in with their personal URL via IndieAuth/PKCE
-- **Comment submission** — authenticated visitors can post comments on any page
-- **Owner replies** — site owner can reply to native comments from the admin session
-- **Rate limiting** — per-commenter limits (configurable per hour/per day), counted across the profile URL, its host and the client IP
-- **Content sanitization** — HTML sanitization with configurable max length
-- **Admin moderation** — hide (soft delete), restore, and purge comments
-- **JF2 API** — comments served in JF2 feed format for frontend consumption
+Works with any theme, and with any database Indiekit supports.
 
 ## Installation
 
-```bash
+```sh
 npm install @rmdes/indiekit-endpoint-comments
 ```
 
-```javascript
+```js
 // indiekit.config.js
-import CommentsEndpoint from "@rmdes/indiekit-endpoint-comments";
-
 export default {
-  plugins: [
-    new CommentsEndpoint({
-      mountPath: "/comments",
-      maxLength: 2000,
-      rateLimit: { perHour: 5, perDay: 20 },
-    }),
-  ],
+  plugins: ["@rmdes/indiekit-endpoint-comments"],
+  "@rmdes/indiekit-endpoint-comments": {
+    owner: {
+      name: "Ada Lovelace",
+      photo: "https://website.example/ada.jpg",
+    },
+  },
 };
 ```
 
+A database is needed. `/comments` has to be served from the same address as your website, as signing in uses cookies. If a web server sends only some addresses to Indiekit, add `/comments` to them.
+
+## Options
+
+| Option         | Type     | Description                                                                                                                       |
+| :------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `mountPath`    | `string` | Path to the comments. _Optional_, defaults to `/comments`.                                                                        |
+| `owner`        | `object` | Your `name` and `photo`, shown next to your comments. _Optional_, defaults to the environment variables `AUTHOR_NAME` and `AUTHOR_AVATAR`, then to your website’s domain. |
+| `maxLength`    | `number` | Most characters in a comment. _Optional_, defaults to `2000`.                                                                     |
+| `rateLimit`    | `object` | Most comments a visitor can add. _Optional_, defaults to `{ perHour: 5, perDay: 20 }`.                                            |
+| `replyTargets` | `object` | Which syndicator a theme should use to answer a reply from `mastodon`, `activitypub` or `bluesky`. _Optional_, defaults to the syndicator for each. |
+
+## Show comments in your theme
+
+Add this to the page for a post, whichever site generator you use:
+
+```html
+<div data-comments></div>
+<script src="/comments/comments.js" defer></script>
+```
+
+This shows the comments, a form to sign in, and a form to comment. When you are signed in to Indiekit, it also lets you reply.
+
+Comments belong to the page’s canonical address (`<link rel="canonical">`), or to its own address if it has none. Give another address with `data-comments="https://website.example/notes/1/"`.
+
+It comes without styles. Every element has a class to style:
+
+| Class                                       | Element                              |
+| :------------------------------------------ | :----------------------------------- |
+| `comments__status`                          | Messages, such as errors             |
+| `comments__account`                         | Around the forms                     |
+| `comments__sign-in`, `comments__form`, `comments__reply` | Forms                   |
+| `comments__field`, `comments__input`, `comments__button` | Parts of a form         |
+| `comments__user`                            | Who is signed in                     |
+| `comments__list`, `comments__replies`       | Lists of comments                    |
+| `comments__item`, `comments__item--owner`   | A comment, and one by you            |
+| `comments__photo`, `comments__author`, `comments__date`, `comments__content` | Parts of a comment |
+
+Its text is in English. For anything else, use the API.
+
 ## API
 
-### Public Routes (no authentication required)
+| Method | Path                                          | Description                                               |
+| :----- | :-------------------------------------------- | :-------------------------------------------------------- |
+| `GET`  | `/comments/api/comments?target=&limit=&page=` | Comments on a page, or on every page, as a JF2 feed       |
+| `GET`  | `/comments/api/session`                       | The visitor signed in, as `{ user }`                      |
+| `POST` | `/comments/api/auth`                          | Start to sign in, with `{ me, returnUrl }`. Answers with `{ authUrl }`, to send the visitor to |
+| `POST` | `/comments/api/sign-out`                      | Sign out, with `{}`                                       |
+| `POST` | `/comments/api/submit`                        | Add a comment, with `{ target, content }`                 |
+| `POST` | `/comments/api/reply`                         | Reply to a comment as the owner, with `{ parent_id, target, content }` |
+| `GET`  | `/comments/api/is-owner`                      | Your name, photo and syndicators, if signed in to Indiekit |
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/comments/api/comments?target={url}` | Get comments for a target URL (JF2 feed) |
-| GET | `/comments/api/session` | Check current IndieAuth session |
-| GET | `/comments/api/is-owner` | Check if visitor is the site owner (admin session) |
-| POST | `/comments/api/submit` | Submit a comment (requires IndieAuth session) |
-| POST | `/comments/api/reply` | Submit an owner reply to a comment (requires admin session) |
-| POST | `/comments/api/auth` | Start IndieAuth flow |
-| GET | `/comments/auth/callback` | IndieAuth callback handler |
+Requests that change something have to be sent as JSON. `returnUrl` has to be a path on your website, and `target` one of its pages.
 
-### Admin Routes (require Indiekit authentication)
+If signing in doesn’t work, the visitor returns to `returnUrl` with a reason in `auth_error`, such as `access_denied`.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/comments` | Admin dashboard with stats and moderation |
-| POST | `/comments/hide` | Soft-delete a comment |
-| POST | `/comments/purge` | Permanently delete a comment |
+Comments are plain text, in which `**bold**`, `*italic*` and `[links](https://website.example)` are recognised. `content.html` is safe to show as HTML.
 
-### Owner Reply (POST /comments/api/reply)
+## How it works
 
-Allows the site owner to reply to native comments. Requires an active Indiekit admin session (not an IndieAuth comment session).
+- Comments are shown straight away. Hide or delete them at `/comments` in Indiekit.
+- Visitors stay signed in for 2 hours.
+- A visitor whose website doesn’t support IndieAuth is sent to [indieauth.com](https://indieauth.com).
+- Limits count comments from the same website and the same IP address, of which only a hash is stored.
 
-**Request:**
+This plug-in only handles comments left on your website. Replies from other websites and social networks arrive as webmentions, or with [@rmdes/indiekit-endpoint-conversations](https://github.com/rmdes/indiekit-endpoint-conversations).
 
-```json
-{
-  "parent_id": "comment-id-123",
-  "content": "Thanks for the comment!",
-  "target": "https://example.com/posts/hello/"
-}
-```
+## Changes in 1.5.0
 
-**Response:**
-
-```json
-{
-  "success": true,
-  "comment": {
-    "type": "entry",
-    "author": {
-      "name": "Site Owner",
-      "url": "https://example.com",
-      "photo": "https://..."
-    },
-    "content": {
-      "text": "Thanks for the comment!",
-      "html": "<p>Thanks for the comment!</p>"
-    },
-    "published": "2026-03-15T12:00:00.000Z"
-  }
-}
-```
-
-### Owner Detection (GET /comments/api/is-owner)
-
-Returns owner status and available syndication targets for the reply-to-interactions feature. Used by the frontend to show reply buttons on interactions.
-
-**Response (when owner):**
-
-```json
-{
-  "isOwner": true,
-  "name": "Ricardo Mendes",
-  "url": "https://rmendes.net",
-  "photo": "https://...",
-  "syndicationTargets": {
-    "bluesky": "https://bsky.social",
-    "mastodon": "https://indieweb.social"
-  }
-}
-```
-
-The `syndicationTargets` map is auto-detected from Indiekit's registered syndicators. The frontend uses these to route replies to the correct platform via Micropub.
-
-## Architecture
-
-### Comment Types
-
-This plugin handles two distinct reply flows:
-
-| Flow | Trigger | Route | Session |
-|------|---------|-------|---------|
-| **Visitor comment** | Visitor submits via comment form | `POST /api/submit` | IndieAuth comment session |
-| **Owner reply to comment** | Owner replies to a native comment | `POST /api/reply` | Indiekit admin session |
-
-### Reply-to-Interactions (Micropub flow)
-
-When the site owner replies to platform interactions (Mastodon replies, Bluesky mentions, IndieWeb webmentions), the reply goes through Micropub — **not** through this plugin. The frontend posts to `/micropub` with `in-reply-to` set to the interaction's URL and optional `mp-syndicate-to` for platform-specific threading.
-
-This separation exists because:
-- **Native comments** are stored in the `comments` collection and managed by this plugin
-- **Platform interactions** are stored in the `conversation_items` collection by `@rmdes/indiekit-endpoint-conversations`
-- **Owner replies to interactions** are Micropub posts stored in the `posts` collection
-
-### Collections
-
-| Collection | Purpose |
-|------------|---------|
-| `comments` | Native visitor comments |
-| `comment_sessions` | IndieAuth session state (PKCE, tokens) |
-
-### Dependencies
-
-- **`indiekit-eleventy-theme`** — The theme's `comments.js` provides the Alpine.js comment form, IndieAuth flow, and inline reply UI. `webmentions.js` provides reply buttons on platform interactions.
-- **`@rmdes/indiekit-endpoint-conversations`** — Handles platform interactions (Mastodon/Bluesky/AP). Owner replies to platform interactions go through Micropub, and `conversations` enriches its API with those replies for frontend threading.
+- Signing out works. Before, visitors stayed signed in.
+- Sign-ins end after 2 hours on the server too. Visitors signed in during the update need to sign in again.
+- Comments are only accepted for pages on your own website, and only as JSON. A theme that sends forms needs to send JSON.
+- A theme with its own sign-out button needs to use `/comments/api/sign-out`.
+- Works with databases other than MongoDB. Existing comments are kept as they are.
+- Removed the `relMeAuthFallback` option, which did nothing.
 
 ## License
 

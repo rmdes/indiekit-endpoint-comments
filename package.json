@@ -1,7 +1,7 @@
 {
   "name": "@rmdes/indiekit-endpoint-comments",
-  "version": "1.4.1",
-  "description": "Comment endpoint for Indiekit. Allows visitors to authenticate via IndieAuth/RelMeAuth and post comments on blog posts.",
+  "version": "1.5.0",
+  "description": "Comments for Indiekit. Visitors sign in with their own website, using IndieAuth, and comment on posts.",
   "keywords": [
     "indiekit",
     "indiekit-plugin",
@@ -15,12 +15,12 @@
   },
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.1"
   },
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "node --test"
+    "test": "NODE_ENV=test node --test"
   },
   "exports": "./index.js",
   "files": [
@@ -31,13 +31,19 @@
     "index.js"
   ],
   "dependencies": {
-    "@indiekit/error": "^1.0.0-beta.25",
-    "@indiekit/frontend": "^1.0.0-beta.25",
     "cookie-parser": "^1.4.6",
-    "microformats-parser": "^2.0.6"
+    "express": "^5.0.0",
+    "microformats-parser": "^2.0.6",
+    "mongodb": "^7.5.0"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rmdes/indiekit-endpoint-comments.git"
+  },
+  "peerDependencies": {
+    "@indiekit/indiekit": ">=1.0.0-beta.25"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.6.0"
   }
 }

@@ -21,7 +21,7 @@ function setup() {
   const sessions = fakeCollection();
   const application = {
     collections: new Map([["comment_sessions", sessions]]),
-    publication: { me: "https://site.example" },
+    url: "https://site.example",
     comments: { mountPath: "/comments" },
   };
   mock.method(dns.promises, "lookup", async () => [
@@ -147,7 +147,10 @@ test("the callback refuses a state without the browser's binding cookie", async 
   const { state } = await start(application);
 
   const res = await callback(application, state, undefined);
-  assert.equal(res.redirected, "/?auth_error=invalid_state");
+  assert.equal(
+    res.redirected,
+    "/2026/10/27/post/?auth_error=invalid_state#comments",
+  );
   assert.equal(res.cookies.comment_session, undefined);
   assert.deepEqual(exchanges, [], "no code is exchanged for an unbound state");
 });
@@ -158,7 +161,10 @@ test("the callback refuses a binding cookie from another flow", async () => {
   const { binding: otherBinding } = await start(application);
 
   const res = await callback(application, state, otherBinding);
-  assert.equal(res.redirected, "/?auth_error=invalid_state");
+  assert.equal(
+    res.redirected,
+    "/2026/10/27/post/?auth_error=invalid_state#comments",
+  );
   assert.deepEqual(exchanges, []);
 });
 
@@ -194,7 +200,10 @@ test("the callback cannot be replayed", async () => {
 
   await callback(application, state, binding);
   const replay = await callback(application, state, binding);
-  assert.equal(replay.redirected, "/?auth_error=invalid_state");
+  assert.equal(
+    replay.redirected,
+    "/2026/10/27/post/?auth_error=invalid_state#comments",
+  );
   assert.equal(replay.cookies.comment_session, undefined);
   assert.equal(exchanges.length, 1, "the code is exchanged once");
 });
