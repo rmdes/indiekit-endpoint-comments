@@ -49,7 +49,7 @@
   <ul class="comments-list" role="list">
     {% for comment in comments %}
     <li>
-      <article class="comments-card {{ 'comments-card--hidden' if comment.status == 'deleted' }}">
+      <article class="comments-card {{ 'comments-card--hidden' if comment.status == 'deleted' or comment.blocked }}">
         {# Avatar with CSS stacking fallback #}
         <div class="comments-avatar-wrap" data-avatar-fallback>
           {% if comment.author.photo %}
@@ -70,6 +70,8 @@
             </span>
             {% if comment.status == "deleted" %}
             {{ badge({ color: "red", text: "Hidden", size: "small" }) }}
+            {% elif comment.blocked %}
+            {{ badge({ color: "red", text: "Blocked", size: "small" }) }}
             {% endif %}
             {% if comment.published %}
             <time class="comments-card__time" datetime="{{ comment.published }}">

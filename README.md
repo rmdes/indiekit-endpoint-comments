@@ -84,6 +84,7 @@ Comments are plain text, in which `**bold**`, `*italic*` and `[links](https://we
 ## How it works
 
 - Comments are shown straight away. Hide or delete them at `/comments` in Indiekit.
+- People and domains blocked in [@rmdes/indiekit-endpoint-webmention-io](https://github.com/rmdes/indiekit-endpoint-webmention-io) or [@rmdes/indiekit-endpoint-conversations](https://github.com/rmdes/indiekit-endpoint-conversations) can’t comment. What they wrote before is hidden, with the answers to it, until you unblock them.
 - Visitors stay signed in for 2 hours.
 - A visitor whose website doesn’t support IndieAuth is sent to [indieauth.com](https://indieauth.com).
 - Limits count comments from the same website and the same IP address, of which only a hash is stored.

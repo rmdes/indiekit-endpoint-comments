@@ -1,6 +1,6 @@
 {
   "name": "@rmdes/indiekit-endpoint-comments",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Comments for Indiekit. Visitors sign in with their own website, using IndieAuth, and comment on posts.",
   "keywords": [
     "indiekit",

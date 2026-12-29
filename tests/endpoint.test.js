@@ -358,3 +358,62 @@ test("the script for other themes is public", async () => {
   assert.match(response.headers.get("content-type"), /javascript/);
   assert.match(await response.text(), /data-comments/);
 });
+
+const block = async (domains, authors) => {
+  collections.set("webmentionBlocklist", database.collection("webmentionBlocklist"));
+  collections.set("webmentionBlockedAuthors", database.collection("webmentionBlockedAuthors"));
+  if (domains.length > 0) await collections.get("webmentionBlocklist").insertMany(domains);
+  if (authors.length > 0) await collections.get("webmentionBlockedAuthors").insertMany(authors);
+};
+
+for (const [name, domains, authors] of [
+  ["A person", [], [{ url: "https://visitor.example" }]],
+  ["A domain", [{ domain: "visitor.example", status: "blocked", blockedAt: "2026-01-01T00:00:00.000Z" }], []],
+]) {
+  test(`${name} blocked in webmention-io or conversations can’t comment, until unblocked`, async () => {
+    const cookie = await signIn();
+    const comment = { target: post, content: "Hi" };
+    await send("/api/submit", comment, cookie);
+    const [{ _id }] = await list();
+    isOwner = true;
+    await send("/api/reply", { parent_id: _id, target: post, content: "Hello" });
+    isOwner = false;
+    assert.equal((await list()).length, 2);
+
+    await block(domains, authors);
+    assert.equal((await send("/api/submit", comment, cookie)).status, 403);
+    assert.deepEqual(await list(), [], "nor what they wrote before, nor the answer to it");
+    assert.deepEqual(await list(""), []);
+    isOwner = true;
+    const { comments } = await (await send("/")).json();
+    assert.deepEqual(comments.map(({ blocked }) => blocked), [false, true]);
+    isOwner = false;
+
+    await collections.get("webmentionBlocklist").deleteMany({});
+    await collections.get("webmentionBlockedAuthors").deleteMany({});
+    assert.equal((await list()).length, 2);
+  });
+}
+
+test("a domain in quarantine keeps the comments it had", async () => {
+  const cookie = await signIn();
+  await send("/api/submit", { target: post, content: "Before" }, cookie);
+  await block([{ domain: "visitor.example", status: "quarantined", blockedAt: new Date(Date.now() + 5).toISOString() }], []);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal((await send("/api/submit", { target: post, content: "After" }, cookie)).status, 403);
+  assert.deepEqual((await list()).map(({ content }) => content.text), ["Before"]);
+});
+
+test("blocked comments don’t shorten a page, and the owner is never blocked", async () => {
+  await collections.get("comments").insertMany(
+    ["visitor", "a", "visitor", "b"].map((host, index) => ({
+      _id: `c${index}`, target: post, author: { url: `https://${host}.example/` }, status: "public",
+      content: { text: host, html: host }, published: `2026-01-0${index + 1}T00:00:00.000Z`,
+    })),
+  );
+  await block([{ domain: "visitor.example" }, { domain: "website.example" }], []);
+  assert.equal((await list("?limit=2")).length, 2);
+  isOwner = true;
+  assert.equal((await send("/api/submit", { target: post, content: "Mine" })).status, 201);
+  assert.equal((await list("?limit=9")).length, 3);
+});
